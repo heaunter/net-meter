@@ -5,6 +5,10 @@
 A tiny, free, open-source **internet speed monitor for the macOS menu bar**.
 It shows your live download ↓ and upload ↑ speed right next to the battery and Wi-Fi icons.
 
+
+
+> Listed in [Awesome macOS Open Source Applications](https://github.com/serhii-londar/open-source-mac-os-apps) — [added on 23 November 2026](https://github.com/serhii-londar/open-source-mac-os-apps/pull/2409).
+
 <img src="docs/screenshot.png" alt="NetMeter in the macOS menu bar showing upload and download speed" width="580">
 
 - Live upload and download speed in B/s, KB/s, MB/s, GB/s (or Kbps / Mbps / Gbps)
