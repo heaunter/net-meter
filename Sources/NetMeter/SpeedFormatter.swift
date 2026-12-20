@@ -10,6 +10,14 @@ enum SpeedUnit: String, CaseIterable {
         case .bits:  return "Bits (Kbps, Mbps, Gbps)"
         }
     }
+
+    /// Unit labels used by `SpeedFormatter.speed`, smallest first.
+    var speedLabels: [String] {
+        switch self {
+        case .bytes: return ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"]
+        case .bits:  return ["bps", "Kbps", "Mbps", "Gbps", "Tbps"]
+        }
+    }
 }
 
 enum SpeedFormatter {
@@ -17,11 +25,9 @@ enum SpeedFormatter {
     static func speed(_ bytesPerSecond: Double, unit: SpeedUnit) -> String {
         switch unit {
         case .bytes:
-            return scaled(bytesPerSecond, base: 1024,
-                          labels: ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"])
+            return scaled(bytesPerSecond, base: 1024, labels: unit.speedLabels)
         case .bits:
-            return scaled(bytesPerSecond * 8, base: 1000,
-                          labels: ["bps", "Kbps", "Mbps", "Gbps", "Tbps"])
+            return scaled(bytesPerSecond * 8, base: 1000, labels: unit.speedLabels)
         }
     }
 

@@ -37,18 +37,26 @@ enum NetworkMonitor {
     /// same bytes aren't counted twice.
     private static let countedPrefixes = ["en", "pdp_ip", "ppp"]
 
-    /// Reads per-interface byte counters via sysctl(NET_RT_IFLIST2).
+    /// Reused across samples so reading counters doesn't allocate every tick.
+    /// Grown only if the routing table message outgrows it.
+    private static var buffer = [UInt8](repeating: 0, count: 16 * 1024)
+    /// Interface names rarely change, so resolve each index only once.
+    private static var names: [UInt32: String] = [:]
+
+    /// Reads per-interface byte counters via sysctl(NET_RT_IFLIST2) into
+    /// `result`, reusing the buffer, the dictionary's storage and the name cache.
     /// Values may still be truncated to 32 bits by the OS; `delta(since:)` handles that.
-    static func readCounters() -> InterfaceCounters? {
+    static func readCounters(into result: inout InterfaceCounters) -> Bool {
         var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
-        var length = 0
-        guard sysctl(&mib, u_int(mib.count), nil, &length, nil, 0) == 0, length > 0 else { return nil }
+        var length = buffer.count
+        while sysctl(&mib, u_int(mib.count), &buffer, &length, nil, 0) != 0 {
+            guard errno == ENOMEM, buffer.count < 1024 * 1024 else { return false }
+            buffer = [UInt8](repeating: 0, count: buffer.count * 2)
+            length = buffer.count
+        }
+        guard length > 0 else { return false }
 
-        var buffer = [UInt8](repeating: 0, count: length)
-        guard sysctl(&mib, u_int(mib.count), &buffer, &length, nil, 0) == 0 else { return nil }
-
-        var result: InterfaceCounters = [:]
-        var nameBuffer = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
+        result.removeAll(keepingCapacity: true)
 
         buffer.withUnsafeBytes { raw in
             var offset = 0
@@ -64,17 +72,24 @@ enum NetworkMonitor {
                     let isLoopback = msg.ifm_flags & IFF_LOOPBACK != 0
 
                     if isUp, !isLoopback,
-                       if_indextoname(UInt32(msg.ifm_index), &nameBuffer) != nil {
-                        let name = String(cString: nameBuffer)
-                        if countedPrefixes.contains(where: { name.hasPrefix($0) }) {
-                            result[name] = NetCounters(received: msg.ifm_data.ifi_ibytes,
-                                                       sent: msg.ifm_data.ifi_obytes)
-                        }
+                       let name = interfaceName(UInt32(msg.ifm_index)),
+                       countedPrefixes.contains(where: { name.hasPrefix($0) }) {
+                        result[name] = NetCounters(received: msg.ifm_data.ifi_ibytes,
+                                                   sent: msg.ifm_data.ifi_obytes)
                     }
                 }
                 offset += messageLength
             }
         }
-        return result
+        return true
+    }
+
+    private static func interfaceName(_ index: UInt32) -> String? {
+        if let name = names[index] { return name }
+        var nameBuffer = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
+        guard if_indextoname(index, &nameBuffer) != nil else { return nil }
+        let name = String(cString: nameBuffer)
+        names[index] = name
+        return name
     }
 }
