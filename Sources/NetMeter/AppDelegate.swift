@@ -185,7 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let up = upText + " ↑"
 
         switch layout {
-        case .stacked:  button.image = render(rows: [[up], [down]], fontSize: 9.5, weight: .medium)
+        case .stacked:  button.image = render(rows: [[up], [down]], fontSize: 8, weight: .medium)
         case .inline:   button.image = render(rows: [[down, up]], fontSize: 12, weight: .regular)
         case .downOnly: button.image = render(rows: [[down]], fontSize: 12, weight: .regular)
         }
